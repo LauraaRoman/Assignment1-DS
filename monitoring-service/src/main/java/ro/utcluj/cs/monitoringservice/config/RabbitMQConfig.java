@@ -35,13 +35,9 @@ public class RabbitMQConfig {
     @Value("${rabbitmq.data.password}")
     private String dataPass;
 
-    @Value("${rabbitmq.queue.sync}")
-    private String syncQueue;
     @Value("${rabbitmq.exchange.sync}")
     private String syncExchange;
 
-    @Value("${rabbitmq.queue.ingest}")
-    private String ingestQueue;
     @Value("${rabbitmq.exchange.ingest}")
     private String ingestExchange;
 
@@ -71,9 +67,15 @@ public class RabbitMQConfig {
         return new FanoutExchange(syncExchange);
     }
 
+    /**
+     * Each replica gets its own sync queue bound to the fanout exchange.
+     * This ensures ALL replicas receive every sync message (device created/updated),
+     * so each replica's DeviceReference table stays up to date.
+     * Queue name: sync.queue.monitoring-service.{replicaId}
+     */
     @Bean
-    public Queue syncQueueBean() {
-        return QueueBuilder.durable(syncQueue).build();
+    public Queue syncQueueBean(int replicaId) {
+        return QueueBuilder.durable("sync.queue.monitoring-service." + replicaId).build();
     }
 
     @Bean
@@ -81,7 +83,7 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(syncQueueBean).to(syncFanoutExchange);
     }
 
-    // Alerts exchange & queue — declared on sync broker so chat-service (also on sync) can receive
+    // Alerts exchange & queue on sync broker — chat-service listens here
     @Bean
     public FanoutExchange alertsFanoutExchange() {
         return new FanoutExchange(alertsExchange);
@@ -106,7 +108,6 @@ public class RabbitMQConfig {
         return factory;
     }
 
-    // RabbitTemplate on sync broker — used to publish alerts
     @Bean
     public RabbitTemplate rabbitTemplate(@Qualifier("syncConnectionFactory") ConnectionFactory cf) {
         RabbitTemplate template = new RabbitTemplate(cf);
@@ -134,14 +135,18 @@ public class RabbitMQConfig {
         return new DirectExchange(ingestExchange);
     }
 
+    /**
+     * Each replica declares and consumes from its own ingest queue: ingest.queue.{replicaId}
+     * The load balancer routes messages here via consistent hashing on deviceId.
+     */
     @Bean
-    public Queue ingestQueueBean() {
-        return QueueBuilder.durable(ingestQueue).build();
+    public Queue ingestQueueBean(int replicaId) {
+        return QueueBuilder.durable("ingest.queue." + replicaId).build();
     }
 
     @Bean
     public Binding ingestBinding(Queue ingestQueueBean, DirectExchange ingestDirectExchange) {
-        return BindingBuilder.bind(ingestQueueBean).to(ingestDirectExchange).with(ingestQueue);
+        return BindingBuilder.bind(ingestQueueBean).to(ingestDirectExchange).with(ingestQueueBean.getName());
     }
 
     @Bean(name = "dataListenerContainerFactory")

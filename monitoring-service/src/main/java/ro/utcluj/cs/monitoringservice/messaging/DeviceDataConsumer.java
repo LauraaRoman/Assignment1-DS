@@ -21,7 +21,8 @@ public class DeviceDataConsumer {
         this.objectMapper = objectMapper;
     }
 
-    @RabbitListener(queues = "${rabbitmq.queue.ingest}", containerFactory = "dataListenerContainerFactory")
+    // Queue name is resolved at runtime from the replicaId bean via SpEL
+    @RabbitListener(queues = "#{\"ingest.queue.\" + @replicaId}", containerFactory = "dataListenerContainerFactory")
     public void handleMeasurement(String message) {
         try {
             DeviceMeasurementDTO measurement = objectMapper.readValue(message, DeviceMeasurementDTO.class);

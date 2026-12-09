@@ -168,10 +168,11 @@ services:
       restart_policy:
         condition: on-failure
 
-  # monitoring-service: 2 replicas, each gets a different REPLICA_ID via config.
-  # Because docker stack does not support per-replica env vars natively,
-  # we define two named services (monitoring-service-1, monitoring-service-2).
-  monitoring-service-1:
+  # monitoring-service: 2 Swarm replicas.
+  # REPLICA_ID is NOT set here — ReplicaConfig.java derives it from the Swarm task
+  # hostname (format: monitoring-service.{slot}.{taskId}), so replica 1 consumes
+  # ingest.queue.1 and replica 2 consumes ingest.queue.2 automatically.
+  monitoring-service:
     image: ems/monitoring-service:latest
     environment:
       - DB_IP=monitoring-db
@@ -185,33 +186,10 @@ services:
       - RABBITMQ_DATA_PORT=5672
       - RABBITMQ_USER=guest
       - RABBITMQ_PASSWORD=guest
-      - REPLICA_ID=1
     networks:
       - utcn-network
     deploy:
-      replicas: 1
-      restart_policy:
-        condition: on-failure
-
-  monitoring-service-2:
-    image: ems/monitoring-service:latest
-    environment:
-      - DB_IP=monitoring-db
-      - DB_PORT=3306
-      - DB_DBNAME=monitoring_db
-      - DB_USER=root
-      - DB_PASSWORD=root
-      - RABBITMQ_SYNC_HOST=rabbitmq-sync
-      - RABBITMQ_SYNC_PORT=5672
-      - RABBITMQ_DATA_HOST=rabbitmq-data
-      - RABBITMQ_DATA_PORT=5672
-      - RABBITMQ_USER=guest
-      - RABBITMQ_PASSWORD=guest
-      - REPLICA_ID=2
-    networks:
-      - utcn-network
-    deploy:
-      replicas: 1
+      replicas: 2
       restart_policy:
         condition: on-failure
 
