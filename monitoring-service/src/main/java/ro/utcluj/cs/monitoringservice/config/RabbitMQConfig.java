@@ -8,6 +8,7 @@ import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,12 +37,18 @@ public class RabbitMQConfig {
 
     @Value("${rabbitmq.queue.sync}")
     private String syncQueue;
-    @Value("${rabbitmq.queue.data}")
-    private String dataQueue;
     @Value("${rabbitmq.exchange.sync}")
     private String syncExchange;
-    @Value("${rabbitmq.exchange.data}")
-    private String dataExchange;
+
+    @Value("${rabbitmq.queue.ingest}")
+    private String ingestQueue;
+    @Value("${rabbitmq.exchange.ingest}")
+    private String ingestExchange;
+
+    @Value("${rabbitmq.queue.alerts}")
+    private String alertsQueue;
+    @Value("${rabbitmq.exchange.alerts}")
+    private String alertsExchange;
 
     // ── Sync broker (rabbitmq-sync) ──────────────────────────────────────────
 
@@ -55,7 +62,7 @@ public class RabbitMQConfig {
     }
 
     @Bean(name = "syncRabbitAdmin")
-    public RabbitAdmin syncRabbitAdmin(@org.springframework.beans.factory.annotation.Qualifier("syncConnectionFactory") ConnectionFactory cf) {
+    public RabbitAdmin syncRabbitAdmin(@Qualifier("syncConnectionFactory") ConnectionFactory cf) {
         return new RabbitAdmin(cf);
     }
 
@@ -74,16 +81,40 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(syncQueueBean).to(syncFanoutExchange);
     }
 
+    // Alerts exchange & queue — declared on sync broker so chat-service (also on sync) can receive
+    @Bean
+    public FanoutExchange alertsFanoutExchange() {
+        return new FanoutExchange(alertsExchange);
+    }
+
+    @Bean
+    public Queue alertsQueueBean() {
+        return QueueBuilder.durable(alertsQueue).build();
+    }
+
+    @Bean
+    public Binding alertsBinding(Queue alertsQueueBean, FanoutExchange alertsFanoutExchange) {
+        return BindingBuilder.bind(alertsQueueBean).to(alertsFanoutExchange);
+    }
+
     @Bean(name = "syncListenerContainerFactory")
     public SimpleRabbitListenerContainerFactory syncListenerContainerFactory(
-            @org.springframework.beans.factory.annotation.Qualifier("syncConnectionFactory") ConnectionFactory cf) {
+            @Qualifier("syncConnectionFactory") ConnectionFactory cf) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(cf);
         factory.setMessageConverter(messageConverter());
         return factory;
     }
 
-    // ── Data broker (rabbitmq-data) ──────────────────────────────────────────
+    // RabbitTemplate on sync broker — used to publish alerts
+    @Bean
+    public RabbitTemplate rabbitTemplate(@Qualifier("syncConnectionFactory") ConnectionFactory cf) {
+        RabbitTemplate template = new RabbitTemplate(cf);
+        template.setMessageConverter(messageConverter());
+        return template;
+    }
+
+    // ── Data broker (rabbitmq-data) — ingest queue per replica ───────────────
 
     @Bean(name = "dataConnectionFactory")
     public ConnectionFactory dataConnectionFactory() {
@@ -94,28 +125,28 @@ public class RabbitMQConfig {
     }
 
     @Bean(name = "dataRabbitAdmin")
-    public RabbitAdmin dataRabbitAdmin(@org.springframework.beans.factory.annotation.Qualifier("dataConnectionFactory") ConnectionFactory cf) {
+    public RabbitAdmin dataRabbitAdmin(@Qualifier("dataConnectionFactory") ConnectionFactory cf) {
         return new RabbitAdmin(cf);
     }
 
     @Bean
-    public FanoutExchange dataFanoutExchange() {
-        return new FanoutExchange(dataExchange);
+    public DirectExchange ingestDirectExchange() {
+        return new DirectExchange(ingestExchange);
     }
 
     @Bean
-    public Queue dataQueueBean() {
-        return QueueBuilder.durable(dataQueue).build();
+    public Queue ingestQueueBean() {
+        return QueueBuilder.durable(ingestQueue).build();
     }
 
     @Bean
-    public Binding dataBinding(Queue dataQueueBean, FanoutExchange dataFanoutExchange) {
-        return BindingBuilder.bind(dataQueueBean).to(dataFanoutExchange);
+    public Binding ingestBinding(Queue ingestQueueBean, DirectExchange ingestDirectExchange) {
+        return BindingBuilder.bind(ingestQueueBean).to(ingestDirectExchange).with(ingestQueue);
     }
 
     @Bean(name = "dataListenerContainerFactory")
     public SimpleRabbitListenerContainerFactory dataListenerContainerFactory(
-            @org.springframework.beans.factory.annotation.Qualifier("dataConnectionFactory") ConnectionFactory cf) {
+            @Qualifier("dataConnectionFactory") ConnectionFactory cf) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(cf);
         factory.setMessageConverter(messageConverter());
@@ -132,13 +163,5 @@ public class RabbitMQConfig {
     @Bean
     public Jackson2JsonMessageConverter messageConverter() {
         return new Jackson2JsonMessageConverter();
-    }
-
-    @Bean
-    public RabbitTemplate rabbitTemplate(
-            @org.springframework.beans.factory.annotation.Qualifier("syncConnectionFactory") ConnectionFactory cf) {
-        RabbitTemplate template = new RabbitTemplate(cf);
-        template.setMessageConverter(messageConverter());
-        return template;
     }
 }

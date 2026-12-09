@@ -1,0 +1,308 @@
+version: "3.8"
+
+# Docker Swarm stack — deploy with:
+#   docker swarm init
+#   docker stack deploy -c docker-stack.yml ems
+
+services:
+  # ================= Baze de Date =================
+  user-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: user_db
+    networks:
+      - utcn-network
+    volumes:
+      - user-db-data:/var/lib/mysql
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  device-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: device_db
+    networks:
+      - utcn-network
+    volumes:
+      - device-db-data:/var/lib/mysql
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  auth-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: auth_db
+    networks:
+      - utcn-network
+    volumes:
+      - auth-db-data:/var/lib/mysql
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  monitoring-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: monitoring_db
+    networks:
+      - utcn-network
+    volumes:
+      - monitoring-db-data:/var/lib/mysql
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  chat-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: chat_db
+    networks:
+      - utcn-network
+    volumes:
+      - chat-db-data:/var/lib/mysql
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  # ================= Message Brokers =================
+  rabbitmq-sync:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "15672:15672"
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  rabbitmq-data:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "15673:15672"
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  # ================= Microservicii =================
+  auth-service:
+    image: ems/auth-service:latest
+    environment:
+      - SERVER_PORT=8082
+      - DB_IP=auth-db
+      - DB_PORT=3306
+      - DB_DBNAME=auth_db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - JWT_SECRET=3f8a2b1c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
+      - RABBITMQ_SYNC_HOST=rabbitmq-sync
+      - RABBITMQ_SYNC_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  user-service:
+    image: ems/user-service:latest
+    environment:
+      - SERVER_PORT=8080
+      - DB_IP=user-db
+      - DB_PORT=3306
+      - DB_DBNAME=user_db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - AUTH_SERVICE_URL=http://auth-service:8082
+      - RABBITMQ_SYNC_HOST=rabbitmq-sync
+      - RABBITMQ_SYNC_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  device-service:
+    image: ems/device-service:latest
+    environment:
+      - SERVER_PORT=8081
+      - DB_IP=device-db
+      - DB_PORT=3306
+      - DB_DBNAME=device_db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - RABBITMQ_SYNC_HOST=rabbitmq-sync
+      - RABBITMQ_SYNC_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  # monitoring-service: 2 replicas, each gets a different REPLICA_ID via config.
+  # Because docker stack does not support per-replica env vars natively,
+  # we define two named services (monitoring-service-1, monitoring-service-2).
+  monitoring-service-1:
+    image: ems/monitoring-service:latest
+    environment:
+      - DB_IP=monitoring-db
+      - DB_PORT=3306
+      - DB_DBNAME=monitoring_db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - RABBITMQ_SYNC_HOST=rabbitmq-sync
+      - RABBITMQ_SYNC_PORT=5672
+      - RABBITMQ_DATA_HOST=rabbitmq-data
+      - RABBITMQ_DATA_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - REPLICA_ID=1
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  monitoring-service-2:
+    image: ems/monitoring-service:latest
+    environment:
+      - DB_IP=monitoring-db
+      - DB_PORT=3306
+      - DB_DBNAME=monitoring_db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - RABBITMQ_SYNC_HOST=rabbitmq-sync
+      - RABBITMQ_SYNC_PORT=5672
+      - RABBITMQ_DATA_HOST=rabbitmq-data
+      - RABBITMQ_DATA_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - REPLICA_ID=2
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  load-balancer-service:
+    image: ems/load-balancer-service:latest
+    environment:
+      - SERVER_PORT=8086
+      - RABBITMQ_DATA_HOST=rabbitmq-data
+      - RABBITMQ_DATA_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - MONITORING_REPLICAS=2
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  chat-service:
+    image: ems/chat-service:latest
+    environment:
+      - SERVER_PORT=8085
+      - DB_IP=chat-db
+      - DB_PORT=3306
+      - DB_DBNAME=chat_db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - RABBITMQ_SYNC_HOST=rabbitmq-sync
+      - RABBITMQ_SYNC_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  simulator:
+    image: ems/simulator:latest
+    environment:
+      - SERVER_PORT=8084
+      - DEVICE_SERVICE_URL=http://device-service:8081
+      - RABBITMQ_DATA_HOST=rabbitmq-data
+      - RABBITMQ_DATA_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - SIMULATOR_INTERVAL_MS=60000
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  frontend:
+    image: ems/frontend:latest
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  reverse-proxy:
+    image: nginx:latest
+    ports:
+      - "8888:80"
+    configs:
+      - source: nginx_conf
+        target: /etc/nginx/conf.d/default.conf
+    networks:
+      - utcn-network
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+networks:
+  utcn-network:
+    driver: overlay
+
+volumes:
+  user-db-data:
+  device-db-data:
+  auth-db-data:
+  monitoring-db-data:
+  chat-db-data:
+
+configs:
+  nginx_conf:
+    file: ./nginx.conf

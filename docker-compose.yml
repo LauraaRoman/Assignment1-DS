@@ -64,6 +64,22 @@ services:
       timeout: 10s
       retries: 10
 
+  chat-db:
+    image: mysql:8.0
+    container_name: chat-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: chat_db
+    ports:
+      - "3311:3306"
+    networks:
+      - utcn-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
   # ================= Message Brokers =================
   rabbitmq-sync:
     image: rabbitmq:3-management
@@ -183,6 +199,8 @@ services:
     networks:
       - utcn-network
 
+  # monitoring-service runs as 2 replicas in Swarm (see docker-stack.yml)
+  # For local dev with docker-compose, run a single instance:
   monitoring-service:
     build:
       context: ./monitoring-service
@@ -203,6 +221,7 @@ services:
       - RABBITMQ_DATA_PORT=5672
       - RABBITMQ_USER=guest
       - RABBITMQ_PASSWORD=guest
+      - REPLICA_ID=1
     depends_on:
       monitoring-db:
         condition: service_healthy
@@ -210,6 +229,79 @@ services:
         condition: service_healthy
       rabbitmq-data:
         condition: service_healthy
+    networks:
+      - utcn-network
+
+  load-balancer-service:
+    build:
+      context: ./load-balancer-service
+      dockerfile: Dockerfile
+    container_name: load-balancer-service
+    restart: on-failure
+    ports:
+      - "8086:8086"
+    environment:
+      - SERVER_PORT=8086
+      - RABBITMQ_DATA_HOST=rabbitmq-data
+      - RABBITMQ_DATA_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - MONITORING_REPLICAS=2
+    depends_on:
+      rabbitmq-data:
+        condition: service_healthy
+    networks:
+      - utcn-network
+
+  chat-service:
+    build:
+      context: ./chat-service
+      dockerfile: Dockerfile
+    container_name: chat-service
+    restart: on-failure
+    ports:
+      - "8085:8085"
+    environment:
+      - SERVER_PORT=8085
+      - DB_IP=chat-db
+      - DB_PORT=3306
+      - DB_DBNAME=chat_db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - RABBITMQ_SYNC_HOST=rabbitmq-sync
+      - RABBITMQ_SYNC_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    depends_on:
+      chat-db:
+        condition: service_healthy
+      rabbitmq-sync:
+        condition: service_healthy
+    networks:
+      - utcn-network
+
+  simulator:
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    container_name: simulator
+    restart: on-failure
+    ports:
+      - "8084:8084"
+    environment:
+      - SERVER_PORT=8084
+      - DEVICE_SERVICE_URL=http://device-service:8081
+      - RABBITMQ_DATA_HOST=rabbitmq-data
+      - RABBITMQ_DATA_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - SIMULATOR_INTERVAL_MS=60000
+    depends_on:
+      rabbitmq-data:
+        condition: service_healthy
+      device-service:
+        condition: service_started
     networks:
       - utcn-network
 
@@ -236,6 +328,7 @@ services:
       - device-service
       - auth-service
       - monitoring-service
+      - chat-service
     networks:
       - utcn-network
 

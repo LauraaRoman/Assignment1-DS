@@ -9,6 +9,9 @@ import AdminDevicesPage from '../features/devices/AdminDevicesPage'
 import ClientDevicesPage from '../features/devices/ClientDevicesPage'
 import EnergyChartPage from '../features/monitoring/EnergyChartPage'
 import UsersPage from '../features/users/UsersPage'
+import ChatPage from '../features/chat/ChatPage'
+import AdminChatPage from '../features/chat/AdminChatPage'
+import NotificationBell from '../features/chat/NotificationBell'
 
 function getRole(): string {
   try {
@@ -27,14 +30,17 @@ function AuthLayout() {
   const isAdmin = role === 'ADMIN'
 
   if (!role) return <Navigate to="/login" replace />
+
   const tabs = isAdmin
     ? [
         { label: 'Users', path: '/users' },
         { label: 'Devices', path: '/devices' },
+        { label: 'Support Chat', path: '/chat' },
       ]
     : [
         { label: 'My Devices', path: '/devices' },
         { label: 'Energy', path: '/energy' },
+        { label: 'Support', path: '/chat' },
       ]
 
   const currentTab = Math.max(0, tabs.findIndex(t => location.pathname.startsWith(t.path)))
@@ -76,6 +82,7 @@ function AuthLayout() {
                 />
               ))}
             </Tabs>
+            <NotificationBell />
             <Button
               color="inherit"
               size="small"
@@ -94,10 +101,10 @@ function AuthLayout() {
           {isAdmin && <Route path="/users" element={<UsersPage />} />}
           <Route path="/devices" element={isAdmin ? <AdminDevicesPage /> : <ClientDevicesPage />} />
           {!isAdmin && <Route path="/energy" element={<EnergyChartPage />} />}
+          <Route path="/chat" element={isAdmin ? <AdminChatPage /> : <ChatPage />} />
           <Route path="*" element={<Navigate to={isAdmin ? '/users' : '/devices'} replace />} />
         </Routes>
       </Container>
-
     </>
   )
 }

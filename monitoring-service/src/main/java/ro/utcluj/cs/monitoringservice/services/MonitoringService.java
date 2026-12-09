@@ -1,5 +1,10 @@
 package ro.utcluj.cs.monitoringservice.services;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import ro.utcluj.cs.monitoringservice.dtos.DeviceMeasurementDTO;
 import ro.utcluj.cs.monitoringservice.dtos.HourlyConsumptionDTO;
@@ -18,13 +23,24 @@ import java.util.stream.Collectors;
 @Service
 public class MonitoringService {
 
+    private static final Logger log = LoggerFactory.getLogger(MonitoringService.class);
+
     private final HourlyConsumptionRepository hourlyConsumptionRepository;
     private final DeviceReferenceRepository deviceReferenceRepository;
+    private final RabbitTemplate rabbitTemplate;
+    private final ObjectMapper objectMapper;
+
+    @Value("${rabbitmq.exchange.alerts}")
+    private String alertsExchange;
 
     public MonitoringService(HourlyConsumptionRepository hourlyConsumptionRepository,
-                             DeviceReferenceRepository deviceReferenceRepository) {
+                             DeviceReferenceRepository deviceReferenceRepository,
+                             RabbitTemplate rabbitTemplate,
+                             ObjectMapper objectMapper) {
         this.hourlyConsumptionRepository = hourlyConsumptionRepository;
         this.deviceReferenceRepository = deviceReferenceRepository;
+        this.rabbitTemplate = rabbitTemplate;
+        this.objectMapper = objectMapper;
     }
 
     public void processMeasurement(DeviceMeasurementDTO measurement) {
@@ -46,6 +62,34 @@ public class MonitoringService {
                     round(measurement.getMeasurementValue()));
         }
         hourlyConsumptionRepository.save(record);
+
+        checkOverconsumption(record);
+    }
+
+    private void checkOverconsumption(HourlyConsumption record) {
+        deviceReferenceRepository.findById(record.getDeviceId()).ifPresent(ref -> {
+            if (ref.getMaxHourlyConsumption() != null
+                    && record.getTotalKwh() > ref.getMaxHourlyConsumption()) {
+                publishAlert(ref, record);
+            }
+        });
+    }
+
+    private void publishAlert(DeviceReference ref, HourlyConsumption record) {
+        try {
+            Map<String, Object> alert = new HashMap<>();
+            alert.put("userId", ref.getUserId().toString());
+            alert.put("deviceId", record.getDeviceId().toString());
+            alert.put("hour", record.getHour());
+            alert.put("totalKwh", record.getTotalKwh());
+            alert.put("maxHourlyConsumption", ref.getMaxHourlyConsumption());
+            String json = objectMapper.writeValueAsString(alert);
+            rabbitTemplate.convertAndSend(alertsExchange, "", json);
+            log.info("Overconsumption alert published: device={} kwh={} max={}",
+                    record.getDeviceId(), record.getTotalKwh(), ref.getMaxHourlyConsumption());
+        } catch (Exception e) {
+            log.error("Failed to publish overconsumption alert: {}", e.getMessage());
+        }
     }
 
     public void syncDevice(UUID deviceId, UUID userId, Double maxHourlyConsumption) {
