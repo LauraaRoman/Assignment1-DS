@@ -139,6 +139,9 @@ stages:
             inputs:
               targetType: inline
               script: |
+                # Fix permissions on SSH key (Windows SSH requires restricted access)
+                icacls "$env:SSH_KEY" /inheritance:r /grant:r "$($env:USERNAME):R" | Out-Null
+
                 scp -o StrictHostKeyChecking=no -i "$env:SSH_KEY" docker-stack.yml "$($env:VM_USER)@$($env:VM_HOST):~/docker-stack.yml"
                 if ($LASTEXITCODE -ne 0) { throw "scp docker-stack.yml failed" }
                 scp -o StrictHostKeyChecking=no -i "$env:SSH_KEY" nginx.conf "$($env:VM_USER)@$($env:VM_HOST):~/nginx.conf"
