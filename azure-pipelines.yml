@@ -130,45 +130,37 @@ stages:
             inputs:
               secureFile: 'azure-vm-ssh-key'
 
-          - script: |
-              chmod 600 $(sshKey.secureFilePath)
-
-              # Copie docker-stack.yml pe VM
-              scp -o StrictHostKeyChecking=no \
-                  -i $(sshKey.secureFilePath) \
-                  docker-stack.yml \
-                  $(vmUser)@$(vmHost):~/docker-stack.yml
-
-              # Copie nginx.conf pe VM
-              scp -o StrictHostKeyChecking=no \
-                  -i $(sshKey.secureFilePath) \
-                  nginx.conf \
-                  $(vmUser)@$(vmHost):~/nginx.conf
-
-              # Deploy / update stack pe VM
-              ssh -o StrictHostKeyChecking=no \
-                  -i $(sshKey.secureFilePath) \
-                  $(vmUser)@$(vmHost) '
-                    # Initializeaza Swarm daca nu e deja
-                    docker swarm init 2>/dev/null || true
-
-                    # Pull imagini noi
-                    docker pull lauraroman/auth-service:latest
-                    docker pull lauraroman/user-service:latest
-                    docker pull lauraroman/device-service:latest
-                    docker pull lauraroman/monitoring-service:latest
-                    docker pull lauraroman/chat-service:latest
-                    docker pull lauraroman/load-balancer-service:latest
-                    docker pull lauraroman/simulator:latest
-                    docker pull lauraroman/frontend:latest
-
-                    # Deploy / redeploy stack
-                    docker stack deploy \
-                      --with-registry-auth \
-                      -c ~/docker-stack.yml \
-                      ems
-                  '
+          - task: PowerShell@2
             displayName: Deploy stack on Azure VM
             env:
-              vmHost: $(vmHost)
-              vmUser: $(vmUser)
+              VM_HOST: $(vmHost)
+              VM_USER: $(vmUser)
+              SSH_KEY: $(sshKey.secureFilePath)
+            inputs:
+              targetType: inline
+              script: |
+                $sshOpts = "-o StrictHostKeyChecking=no -i `"$env:SSH_KEY`""
+
+                # Copie docker-stack.yml pe VM
+                scp -o StrictHostKeyChecking=no -i "$env:SSH_KEY" docker-stack.yml "$($env:VM_USER)@$($env:VM_HOST):~/docker-stack.yml"
+                if ($LASTEXITCODE -ne 0) { throw "scp docker-stack.yml failed" }
+
+                # Copie nginx.conf pe VM
+                scp -o StrictHostKeyChecking=no -i "$env:SSH_KEY" nginx.conf "$($env:VM_USER)@$($env:VM_HOST):~/nginx.conf"
+                if ($LASTEXITCODE -ne 0) { throw "scp nginx.conf failed" }
+
+                # Deploy stack pe VM
+                $remoteScript = @'
+                  docker swarm init 2>/dev/null || true
+                  docker pull lauraroman/auth-service:latest
+                  docker pull lauraroman/user-service:latest
+                  docker pull lauraroman/device-service:latest
+                  docker pull lauraroman/monitoring-service:latest
+                  docker pull lauraroman/chat-service:latest
+                  docker pull lauraroman/load-balancer-service:latest
+                  docker pull lauraroman/simulator:latest
+                  docker pull lauraroman/frontend:latest
+                  docker stack deploy --with-registry-auth -c ~/docker-stack.yml ems
+'@
+                ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" $remoteScript
+                if ($LASTEXITCODE -ne 0) { throw "docker stack deploy failed" }
