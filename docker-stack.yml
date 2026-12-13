@@ -107,7 +107,7 @@ services:
 
   # ================= Microservicii =================
   auth-service:
-    image: ems/auth-service:latest
+    image: lauraroman/auth-service:latest
     environment:
       - SERVER_PORT=8082
       - DB_IP=auth-db
@@ -128,7 +128,7 @@ services:
         condition: on-failure
 
   user-service:
-    image: ems/user-service:latest
+    image: lauraroman/user-service:latest
     environment:
       - SERVER_PORT=8080
       - DB_IP=user-db
@@ -149,7 +149,7 @@ services:
         condition: on-failure
 
   device-service:
-    image: ems/device-service:latest
+    image: lauraroman/device-service:latest
     environment:
       - SERVER_PORT=8081
       - DB_IP=device-db
@@ -173,7 +173,7 @@ services:
   # hostname (format: monitoring-service.{slot}.{taskId}), so replica 1 consumes
   # ingest.queue.1 and replica 2 consumes ingest.queue.2 automatically.
   monitoring-service:
-    image: ems/monitoring-service:latest
+    image: lauraroman/monitoring-service:latest
     environment:
       - DB_IP=monitoring-db
       - DB_PORT=3306
@@ -194,7 +194,7 @@ services:
         condition: on-failure
 
   load-balancer-service:
-    image: ems/load-balancer-service:latest
+    image: lauraroman/load-balancer-service:latest
     environment:
       - SERVER_PORT=8086
       - RABBITMQ_DATA_HOST=rabbitmq-data
@@ -210,7 +210,7 @@ services:
         condition: on-failure
 
   chat-service:
-    image: ems/chat-service:latest
+    image: lauraroman/chat-service:latest
     environment:
       - SERVER_PORT=8085
       - DB_IP=chat-db
@@ -231,7 +231,7 @@ services:
         condition: on-failure
 
   simulator:
-    image: ems/simulator:latest
+    image: lauraroman/simulator:latest
     environment:
       - SERVER_PORT=8084
       - DEVICE_SERVICE_URL=http://device-service:8081
@@ -248,7 +248,7 @@ services:
         condition: on-failure
 
   frontend:
-    image: ems/frontend:latest
+    image: lauraroman/frontend:latest
     networks:
       - utcn-network
     deploy:

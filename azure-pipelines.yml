@@ -1,4 +1,4 @@
-# CI Pipeline - build & push Docker images to Docker Hub
+# CI/CD Pipeline - build & push Docker images to Docker Hub, then deploy to Azure VM via Docker Swarm
 # Triggers on every push to branch 'a3'
 
 trigger:
@@ -10,8 +10,11 @@ resources:
   - repo: self
 
 variables:
-  dockerHubUser: 'lauraroman'
-  tag: '$(Build.BuildId)'
+  - group: ems-deploy
+  - name: dockerHubUser
+    value: 'lauraroman'
+  - name: tag
+    value: '$(Build.BuildId)'
 
 pool:
   name: local
@@ -111,3 +114,61 @@ stages:
               tags: |
                 $(tag)
                 latest
+
+  - stage: Deploy
+    displayName: Deploy to Azure VM (Docker Swarm)
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - job: DeploySwarm
+        displayName: SSH deploy via Docker Swarm
+        steps:
+
+          - task: DownloadSecureFile@1
+            name: sshKey
+            displayName: Download SSH private key
+            inputs:
+              secureFile: 'azure-vm-ssh-key'
+
+          - script: |
+              chmod 600 $(sshKey.secureFilePath)
+
+              # Copie docker-stack.yml pe VM
+              scp -o StrictHostKeyChecking=no \
+                  -i $(sshKey.secureFilePath) \
+                  docker-stack.yml \
+                  $(vmUser)@$(vmHost):~/docker-stack.yml
+
+              # Copie nginx.conf pe VM
+              scp -o StrictHostKeyChecking=no \
+                  -i $(sshKey.secureFilePath) \
+                  nginx.conf \
+                  $(vmUser)@$(vmHost):~/nginx.conf
+
+              # Deploy / update stack pe VM
+              ssh -o StrictHostKeyChecking=no \
+                  -i $(sshKey.secureFilePath) \
+                  $(vmUser)@$(vmHost) '
+                    # Initializeaza Swarm daca nu e deja
+                    docker swarm init 2>/dev/null || true
+
+                    # Pull imagini noi
+                    docker pull lauraroman/auth-service:latest
+                    docker pull lauraroman/user-service:latest
+                    docker pull lauraroman/device-service:latest
+                    docker pull lauraroman/monitoring-service:latest
+                    docker pull lauraroman/chat-service:latest
+                    docker pull lauraroman/load-balancer-service:latest
+                    docker pull lauraroman/simulator:latest
+                    docker pull lauraroman/frontend:latest
+
+                    # Deploy / redeploy stack
+                    docker stack deploy \
+                      --with-registry-auth \
+                      -c ~/docker-stack.yml \
+                      ems
+                  '
+            displayName: Deploy stack on Azure VM
+            env:
+              vmHost: $(vmHost)
+              vmUser: $(vmUser)
