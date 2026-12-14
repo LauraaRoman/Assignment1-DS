@@ -5,6 +5,8 @@ import org.springframework.stereotype.Component;
 import ro.utcluj.cs.userservice.entities.User;
 import ro.utcluj.cs.userservice.repositories.UserRepository;
 
+import java.util.UUID;
+
 @Component
 public class DataInitializer implements CommandLineRunner {
 
@@ -18,7 +20,7 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         if (userRepository.findByUsername("admin").isEmpty()) {
             User admin = new User("admin", "admin123", "ADMIN");
-            // Nu setăm ID manual — lăsăm Hibernate să genereze UUID-ul
+            admin.setId(UUID.randomUUID());
             userRepository.save(admin);
             System.out.println("[DataInitializer] Admin user seeded: username=admin");
         }
