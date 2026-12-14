@@ -25,7 +25,7 @@ public class SimulatorApplication {
 
             if (date != null) {
                 LocalDate target = LocalDate.parse(date);
-                scheduler.backfillDay(target);
+                scheduler.backfillDay(target, scheduler.resolveDeviceIds());
                 System.exit(0);
             }
         };
