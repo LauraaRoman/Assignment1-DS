@@ -1,28 +1,38 @@
-import { useState, useEffect, useRef } from 'react'
+import { Close, NotificationsOutlined, WarningAmber } from '@mui/icons-material'
 import {
-  Badge, IconButton, Popover, List, ListItem, ListItemText,
-  Typography, Box, Stack, Chip, Divider,
+  Badge, Box, Chip, Divider, IconButton, List, ListItem, ListItemText,
+  Popover, Stack, Typography,
 } from '@mui/material'
-import { NotificationsOutlined, WarningAmber, Close } from '@mui/icons-material'
 import { Client } from '@stomp/stompjs'
-import SockJS from 'sockjs-client'
 import { jwtDecode } from 'jwt-decode'
+import { useEffect, useRef, useState } from 'react'
+import SockJS from 'sockjs-client'
+import api from '../../shared/api/client'
 import type { OverconsumptionAlert } from './types'
 
-function getUserId(): string {
+function getUsernameFromToken(): string {
   try {
     const token = localStorage.getItem('token')
     if (!token) return ''
     const decoded: any = jwtDecode(token)
-    return decoded.userId ?? decoded.sub ?? ''
+    return decoded.sub ?? ''
   } catch { return '' }
 }
 
 export default function NotificationBell() {
-  const userId = getUserId()
-  const [alerts, setAlerts] = useState<OverconsumptionAlert[]>([])
+  const username = getUsernameFromToken()
+  const [userId, setUserId] = useState('')
+  const [alerts, setAlerts]   = useState<OverconsumptionAlert[]>([])
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const clientRef = useRef<Client | null>(null)
+
+  // Resolve username → UUID
+  useEffect(() => {
+    if (!username) return
+    api.get<{ id: string }>(`/users/by-username/${username}`)
+      .then(r => setUserId(r.data.id))
+      .catch(() => {})
+  }, [username])
 
   useEffect(() => {
     if (!userId) return
@@ -30,7 +40,7 @@ export default function NotificationBell() {
       webSocketFactory: () => new SockJS('/ws'),
       reconnectDelay: 5000,
       onConnect: () => {
-        client.subscribe(`/topic/notifications/${userId}`, (msg) => {
+        client.subscribe(`/topic/notifications/${userId}`, (msg: any) => {
           try {
             const alert: OverconsumptionAlert = JSON.parse(msg.body)
             setAlerts(prev => [alert, ...prev].slice(0, 50))
@@ -44,7 +54,7 @@ export default function NotificationBell() {
   }, [userId])
 
   const unread = alerts.length
-  const open = Boolean(anchorEl)
+  const open   = Boolean(anchorEl)
 
   return (
     <>
@@ -60,11 +70,11 @@ export default function NotificationBell() {
         onClose={() => setAnchorEl(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        PaperProps={{ sx: { width: 360, maxHeight: 480, borderRadius: 2 } }}
+        slotProps={{ paper: { sx: { width: 360, maxHeight: 480, borderRadius: 2 } } }}
       >
-        <Stack direction="row" alignItems="center" sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+        <Stack sx={{ flexDirection: 'row', alignItems: 'center', px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
           <WarningAmber color="warning" fontSize="small" sx={{ mr: 1 }} />
-          <Typography variant="subtitle2" fontWeight={600} flex={1}>Overconsumption Alerts</Typography>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, flex: 1 }}>Overconsumption Alerts</Typography>
           {alerts.length > 0 && (
             <Chip label="Clear all" size="small" onClick={() => setAlerts([])} sx={{ mr: 1 }} />
           )}
@@ -83,7 +93,7 @@ export default function NotificationBell() {
                   <WarningAmber color="error" sx={{ mr: 1.5, mt: 0.25, fontSize: 18 }} />
                   <ListItemText
                     primary={
-                      <Typography variant="body2" fontWeight={500}>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
                         Device exceeded limit at hour {String(alert.hour).padStart(2, '0')}:00
                       </Typography>
                     }

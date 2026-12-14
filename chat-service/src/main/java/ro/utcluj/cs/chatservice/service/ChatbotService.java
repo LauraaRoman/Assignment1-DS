@@ -51,8 +51,8 @@ public class ChatbotService {
             "Goodbye! Feel free to come back if you have any more questions.")
     );
 
-    public ChatbotService(WebClient.Builder webClientBuilder) {
-        this.webClient = webClientBuilder.build();
+    public ChatbotService() {
+        this.webClient = WebClient.create();
     }
 
     public Optional<String> tryRuleBasedResponse(String message) {

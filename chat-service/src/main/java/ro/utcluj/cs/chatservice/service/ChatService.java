@@ -38,13 +38,14 @@ public class ChatService {
         // Also notify admin's global feed that a session has a new message
         messagingTemplate.convertAndSend("/topic/admin/sessions", userDto);
 
-        // Generate bot or admin response
-        String botReply = chatbotService.getResponse(request.getContent());
-        ChatMessage botMsg = saveMessage(request.getSessionId(), request.getUserId(),
-                ChatMessage.SenderType.BOT, botReply);
-        ChatMessageDTO botDto = toDto(botMsg);
-
-        messagingTemplate.convertAndSend("/topic/chat/" + request.getSessionId(), botDto);
+        // If user requested a human agent, skip bot entirely
+        if (!request.isSkipBot()) {
+            String botReply = chatbotService.getResponse(request.getContent());
+            ChatMessage botMsg = saveMessage(request.getSessionId(), request.getUserId(),
+                    ChatMessage.SenderType.BOT, botReply);
+            ChatMessageDTO botDto = toDto(botMsg);
+            messagingTemplate.convertAndSend("/topic/chat/" + request.getSessionId(), botDto);
+        }
 
         return userDto;
     }

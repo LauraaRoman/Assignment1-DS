@@ -136,6 +136,7 @@ stages:
               VM_HOST: $(vmHost)
               VM_USER: $(vmUser)
               SSH_KEY: $(sshKey.secureFilePath)
+              GEMINI_API_KEY: $(GEMINI_API_KEY)
             inputs:
               targetType: inline
               script: |
@@ -155,5 +156,5 @@ stages:
                 ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker pull lauraroman/load-balancer-service:latest"
                 ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker pull lauraroman/simulator:latest"
                 ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker pull lauraroman/frontend:latest"
-                ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker stack deploy --with-registry-auth -c ~/docker-stack.yml ems"
+                ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "GEMINI_API_KEY='$env:GEMINI_API_KEY' docker stack deploy --with-registry-auth -c ~/docker-stack.yml ems"
                 if ($LASTEXITCODE -ne 0) { throw "docker stack deploy failed" }

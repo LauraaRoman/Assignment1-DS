@@ -1,6 +1,6 @@
-import { Delete, Edit } from '@mui/icons-material'
+import { Delete, Edit, PeopleAlt } from '@mui/icons-material'
 import {
-  Chip, IconButton, Paper, Table, TableBody, TableCell,
+  Box, Chip, IconButton, Paper, Stack, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Tooltip, Typography,
 } from '@mui/material'
 import type { UserDTO } from './types'
@@ -14,8 +14,14 @@ interface Props {
 export default function UserTable({ users, onEdit, onDelete }: Props) {
   if (users.length === 0) {
     return (
-      <Paper sx={{ p: 4, textAlign: 'center' }}>
-        <Typography color="text.secondary">No users yet. Add one above.</Typography>
+      <Paper sx={{ p: 6, textAlign: 'center' }}>
+        <Stack sx={{ alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ bgcolor: 'action.hover', borderRadius: 3, p: 2, display: 'inline-flex' }}>
+            <PeopleAlt sx={{ fontSize: 32, color: 'text.disabled' }} />
+          </Box>
+          <Typography variant="h3" color="text.secondary">No users yet</Typography>
+          <Typography variant="body2" color="text.disabled">Click "New user" to add the first account.</Typography>
+        </Stack>
       </Paper>
     )
   }
@@ -27,7 +33,7 @@ export default function UserTable({ users, onEdit, onDelete }: Props) {
           <TableRow>
             <TableCell>Username</TableCell>
             <TableCell>Role</TableCell>
-            <TableCell sx={{ width: 80 }} align="right">Actions</TableCell>
+            <TableCell sx={{ width: 90 }} align="right">Actions</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -42,7 +48,7 @@ export default function UserTable({ users, onEdit, onDelete }: Props) {
                   variant={u.role === 'ADMIN' ? 'filled' : 'outlined'}
                 />
               </TableCell>
-              <TableCell align="right">
+              <TableCell align="right" sx={{ pr: 1 }}>
                 <Tooltip title="Edit">
                   <IconButton size="small" onClick={() => onEdit(u)} aria-label={`Edit ${u.username}`}>
                     <Edit fontSize="small" />

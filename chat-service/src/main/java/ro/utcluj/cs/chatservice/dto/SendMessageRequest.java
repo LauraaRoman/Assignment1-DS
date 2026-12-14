@@ -18,6 +18,9 @@ public class SendMessageRequest {
     // true = message from admin side, false = message from user/client
     private boolean fromAdmin = false;
 
+    // true = user requested human agent, bot should not respond
+    private boolean skipBot = false;
+
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
     public UUID getSessionId() { return sessionId; }
@@ -26,4 +29,6 @@ public class SendMessageRequest {
     public void setContent(String content) { this.content = content; }
     public boolean isFromAdmin() { return fromAdmin; }
     public void setFromAdmin(boolean fromAdmin) { this.fromAdmin = fromAdmin; }
+    public boolean isSkipBot() { return skipBot; }
+    public void setSkipBot(boolean skipBot) { this.skipBot = skipBot; }
 }

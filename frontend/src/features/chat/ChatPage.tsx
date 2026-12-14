@@ -1,6 +1,6 @@
-import { Send, SmartToy, Person, SupportAgent, Circle } from '@mui/icons-material'
+import { Send, SmartToy, Person, SupportAgent, Circle, HeadsetMic } from '@mui/icons-material'
 import {
-  Avatar, Box, Button, CircularProgress, IconButton,
+  Avatar, Box, Button, Chip, CircularProgress, IconButton,
   Paper, Stack, TextField, Typography,
 } from '@mui/material'
 import { Client } from '@stomp/stompjs'
@@ -54,6 +54,7 @@ export default function ChatPage() {
   const [input, setInput]         = useState('')
   const [sending, setSending]     = useState(false)
   const [connected, setConnected] = useState(false)
+  const [humanMode, setHumanMode] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const clientRef = useRef<Client | null>(null)
 
@@ -105,7 +106,7 @@ export default function ChatPage() {
     if (!input.trim() || sending || !userId || !sessionId) return
     setSending(true)
     try {
-      await api.post('/chat/send', { userId, sessionId, content: input.trim() })
+      await api.post('/chat/send', { userId, sessionId, content: input.trim(), skipBot: humanMode })
       setInput('')
     } catch (err) {
       console.error('Chat send failed:', err)
@@ -134,8 +135,39 @@ export default function ChatPage() {
               </Typography>
             </Stack>
           </Box>
+          {humanMode ? (
+            <Chip
+              icon={<HeadsetMic fontSize="small" />}
+              label="Waiting for admin"
+              color="warning"
+              size="small"
+              onDelete={() => setHumanMode(false)}
+              deleteIcon={<SmartToy fontSize="small" />}
+              title="Switch back to bot"
+            />
+          ) : (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<HeadsetMic fontSize="small" />}
+              onClick={() => setHumanMode(true)}
+              sx={{ borderRadius: 2, whiteSpace: 'nowrap' }}
+            >
+              Talk to Admin
+            </Button>
+          )}
         </Stack>
       </Paper>
+
+      {/* Human mode banner */}
+      {humanMode && (
+        <Paper sx={{ px: 2, py: 1, bgcolor: 'warning.light', display: 'flex', alignItems: 'center', gap: 1 }}>
+          <HeadsetMic sx={{ fontSize: 16, color: 'warning.dark' }} />
+          <Typography variant="caption" sx={{ color: 'warning.dark', fontWeight: 600 }}>
+            Bot is paused — your messages are going directly to an admin. Click the chip above to re-enable the bot.
+          </Typography>
+        </Paper>
+      )}
 
       {/* Messages */}
       <Paper sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
