@@ -116,7 +116,9 @@ export default function EnergyChartPage() {
     setBackfilling(true)
     setBackfillMsg(null)
     try {
-      const res = await simulatorApi.post('/simulate/backfill', null, { params: { date } })
+      const params: Record<string, string> = { date }
+      if (selectedDeviceId !== 'all') params.deviceId = selectedDeviceId
+      const res = await simulatorApi.post('/simulate/backfill', null, { params })
       setBackfillMsg(`Sent ${res.data.total} readings. Chart will refresh shortly…`)
       setTimeout(() => {
         setRefreshTick(t => t + 1)

@@ -57,10 +57,8 @@ public class SimulatorScheduler {
         sendNow(Instant.now(), ids);
     }
 
-    public void backfillDay(LocalDate date) {
-        List<UUID> ids = resolveDeviceIds();
+    public void backfillDay(LocalDate date, List<UUID> ids) {
         if (ids.isEmpty()) return;
-
         for (int hour = 0; hour < 24; hour++) {
             for (int slot = 0; slot < 6; slot++) {
                 LocalDateTime ldt = date.atTime(hour, slot * 10);

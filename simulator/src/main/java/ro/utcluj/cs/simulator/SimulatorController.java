@@ -22,17 +22,18 @@ public class SimulatorController {
     @PostMapping("/backfill")
     public ResponseEntity<Map<String, Object>> backfill(
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) UUID deviceId) {
 
         LocalDate target = date != null ? date : LocalDate.now();
-        List<UUID> devices = scheduler.resolveDeviceIds();
+        List<UUID> devices = deviceId != null ? List.of(deviceId) : scheduler.resolveDeviceIds();
 
         if (devices.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of(
                     "error", "No devices found. Pass --simulator.device-ids=<uuid> or ensure device-service is reachable."));
         }
 
-        scheduler.backfillDay(target);
+        scheduler.backfillDay(target, devices);
         return ResponseEntity.ok(Map.of(
                 "date", target.toString(),
                 "devices", devices.size(),
