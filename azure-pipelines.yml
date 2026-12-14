@@ -148,6 +148,7 @@ stages:
                 scp -o StrictHostKeyChecking=no -i "$env:SSH_KEY" nginx.conf "$($env:VM_USER)@$($env:VM_HOST):~/nginx.conf"
                 if ($LASTEXITCODE -ne 0) { throw "scp nginx.conf failed" }
                 ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker swarm init 2>/dev/null || true"
+                ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker stack rm ems 2>/dev/null || true; sleep 15"
                 ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker pull lauraroman/auth-service:latest"
                 ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker pull lauraroman/user-service:latest"
                 ssh -o StrictHostKeyChecking=no -i "$env:SSH_KEY" "$($env:VM_USER)@$($env:VM_HOST)" "docker pull lauraroman/device-service:latest"
